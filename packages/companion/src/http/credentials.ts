@@ -11,6 +11,7 @@ type Credential = ClientCredentialView & { token: string; connections: ClientCon
 type Snapshot = { records: Map<string, Credential>; defaultCommands: ApprovedCommandRule[]; version: string }
 const MAX_BYTES = 64 * 1024
 const DAY = 86_400_000
+const UNBOUND_COMMAND_SET_DIGEST = '0'.repeat(64)
 const TOKEN = /^[A-Za-z0-9_-]{43}$/
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
 const none = (): ClientPermission => ({ kind: 'none' })
@@ -310,7 +311,7 @@ export class CredentialStore implements CredentialStorePort {
         pending.set(profileId, ++this.commandVersion)
         this.pendingCommandSets.set(client.id, pending)
         const digests = this.pendingCommandDigests.get(client.id) ?? new Map<string, string>()
-        digests.set(profileId, profileDigest ?? old?.profileDigest ?? '0'.repeat(64))
+        digests.set(profileId, profileDigest ?? old?.profileDigest ?? UNBOUND_COMMAND_SET_DIGEST)
         this.pendingCommandDigests.set(client.id, digests)
       }
       this.connectionRevisions.set(client.id, revision)
@@ -392,7 +393,10 @@ export class CredentialStore implements CredentialStorePort {
     if (!validConnections([{ profileId, profileDigest, updatedAt: 0 }])) throw error()
     const local = record.commandSets.find(set => set.profileId === profileId)
     const connection = record.connections.find(grant => grant.profileId === profileId)
-    const stale = !!((local && local.profileDigest !== profileDigest) || (connection && connection.profileDigest !== profileDigest))
+    // An empty revocation can disable inherited rules without having a saved SSH digest.
+    const unboundRevocation = local?.profileDigest === UNBOUND_COMMAND_SET_DIGEST && !local.inheritDefaults && local.rules.length === 0
+    const stale = !!((local && !unboundRevocation && local.profileDigest !== profileDigest)
+      || (connection && connection.profileDigest !== profileDigest))
     const blocked = stale || this.pendingCommandSets.get(client.id)?.has(profileId)
     const inheritDefaults = !blocked && (local?.inheritDefaults ?? true)
     return { profileId, profileDigest, inheritDefaults, stale, revision: this.commandVersion,

@@ -240,6 +240,23 @@ describe('command credentials', () => {
     expect(restarted.commandSet(a, 'ssh', digest).rules).toEqual([])
   })
 
+  it('keeps an unbound connection revocation empty without reporting a stale SSH digest', async () => {
+    const { store, file } = await setup()
+    const client = await store.create('Agent')
+    await store.setDefaultCommandSet([rule], store.commandRevision())
+    await store.setConnectionPermission(client, 'ssh', null, store.connectionRevision(client))
+
+    const restarted = new CredentialStore(file)
+    await restarted.load()
+    const empty = { stale: false, inheritDefaults: false, rules: [], defaultRules: [] }
+    expect(restarted.commandSet(client, 'ssh', digest)).toMatchObject(empty)
+    expect(restarted.hasConnectionPermission(client, 'ssh', digest)).toBe(false)
+
+    await restarted.setConnectionPermission(client, 'ssh', digest, restarted.connectionRevision(client))
+    expect(restarted.commandSet(client, 'ssh', digest)).toMatchObject(empty)
+    expect(restarted.commandSet(client, 'ssh', otherDigest)).toMatchObject({ ...empty, stale: true })
+  })
+
   it('clears local grants when the SSH connection permission is revoked', async () => {
     const { store } = await setup()
     const a = await store.create('a')
