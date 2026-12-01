@@ -49,14 +49,15 @@ export const secureMcpSettingsTemplate = `
         <div class="client-details">
           <div class="client-title"><h2>{{ client.name }}</h2><details><summary>{{ 'secureMcp.renameClient' | translate }}</summary><label>{{ 'secureMcp.credentialName' | translate }}<input type="text" maxlength="80" [value]="client.name" [disabled]="!canManage || saving" (change)="onRenameClient(client.id, $any($event.target).value, $any($event.target))" /></label></details></div>
           <section class="panel"><div class="panel-body setting-row"><div><h3>{{ 'secureMcp.pairingAuthorization' | translate }}</h3><p class="muted">{{ clientPermission(client) | translate:{ expiresAt: $any(client.permission).expiresAt | date:'medium' } }}</p></div><div class="actions">
-            <label class="sr-only" for="client-permission">{{ 'secureMcp.pairingAuthorization' | translate }}</label>
-            <select id="client-permission" #permissionChoice aria-describedby="client-permission-help" [disabled]="!canManage || saving" (change)="onChangeClientPermission(client.id, client.generation, permissionChoice.value, permissionChoice)">
-              <option value="" disabled selected>{{ 'secureMcp.changePairingAuthorization' | translate }}</option>
-              <option value="session">{{ 'secureMcp.nextSession' | translate }}</option>
-              <option value="24h">{{ 'secureMcp.next24Hours' | translate }}</option>
-              <option value="permanent">{{ 'secureMcp.permanentPermission' | translate }}</option>
-              <option value="none">{{ 'secureMcp.clearAuthorization' | translate }}</option>
-            </select>
+            <details class="authorization-picker" #pairingPicker
+              (keydown.escape)="closeAuthorizationPicker(pairingPicker, pairingTrigger, $event)" (focusout)="onAuthorizationPickerFocusOut(pairingPicker, $event)">
+              <summary #pairingTrigger aria-describedby="client-permission-help" [attr.aria-disabled]="!canManage || saving"
+                (click)="(!canManage || saving) ? $event.preventDefault() : undefined">{{ 'secureMcp.changePairingAuthorization' | translate }}</summary>
+              <div class="authorization-options">
+                <button *ngFor="let choice of pairingAuthorizationChoices" type="button" class="btn btn-link" [disabled]="!canManage || saving"
+                  (click)="closeAuthorizationPicker(pairingPicker, pairingTrigger); onChangeClientPermission(client.id, client.generation, choice.value)">{{ choice.labelKey | translate }}</button>
+              </div>
+            </details>
           </div><p id="client-permission-help" class="muted">{{ 'secureMcp.pairingAuthorizationHelp' | translate }}</p></div></section>
           <section class="panel"><div class="panel-head"><div><h3>{{ 'secureMcp.connectionsAndCommands' | translate }}</h3><p class="muted">{{ 'secureMcp.connectionAuthorizationHelp' | translate }}</p></div><span class="badge">{{ selectedRows.length }}</span></div>
             <div *ngIf="loading" class="panel-body muted">{{ 'secureMcp.loadingProfiles' | translate }}</div>
@@ -67,13 +68,18 @@ export const secureMcpSettingsTemplate = `
                   <p *ngIf="summary.stale" class="warning connection-meta">{{ 'secureMcp.commandSetStale' | translate }}</p>
                 </ng-container>
               </div>
-              <label><span class="sr-only">{{ 'secureMcp.connectionAuthorization' | translate }}</span>
-                <select #connectionChoice [disabled]="!canManage || saving || loading" (change)="onChangeClientConnection(client, row, connectionChoice.value, connectionChoice)">
-                  <option value="" disabled selected>{{ 'secureMcp.currentConnectionAuthorization' | translate:{ state: (connectionAuthorizationLabels[clientConnectionState(client, row)] | translate) } }}</option>
-                  <option value="ask">{{ 'secureMcp.askWhenUsed' | translate }}</option>
-                  <option value="allowed">{{ 'secureMcp.permanentlyAllow' | translate }}</option>
-                </select>
-              </label>
+              <details class="authorization-picker" #connectionPicker
+                (keydown.escape)="closeAuthorizationPicker(connectionPicker, connectionTrigger, $event)" (focusout)="onAuthorizationPickerFocusOut(connectionPicker, $event)">
+                <summary #connectionTrigger [attr.aria-disabled]="!canManage || saving || loading"
+                  (click)="(!canManage || saving || loading) ? $event.preventDefault() : undefined">
+                  <span class="sr-only">{{ 'secureMcp.connectionAuthorization' | translate }} </span>
+                  {{ 'secureMcp.currentConnectionAuthorization' | translate:{ state: (connectionAuthorizationLabels[clientConnectionState(client, row)] | translate) } }}
+                </summary>
+                <div class="authorization-options">
+                  <button *ngFor="let choice of connectionAuthorizationChoices" type="button" class="btn btn-link" [disabled]="!canManage || saving || loading"
+                    (click)="closeAuthorizationPicker(connectionPicker, connectionTrigger); onChangeClientConnection(client, row, choice)">{{ connectionAuthorizationLabels[choice] | translate }}</button>
+                </div>
+              </details>
               <button type="button" class="btn btn-sm btn-outline-secondary" [disabled]="!canManage || saving" (click)="onOpenClientCommands(client, row)">{{ 'secureMcp.editCommandSet' | translate }}</button>
               <label><input type="checkbox" [checked]="clientFileTransferEnabled(client, row)" [disabled]="!canManage || saving" (change)="onChangeClientFileTransfer(client, row, $any($event.target).checked, $any($event.target))" /> {{ 'secureMcp.enableFileTransfer' | translate }}</label>
             </div><p *ngIf="!loading && selectedRows.length === 0" class="panel-body muted">{{ 'secureMcp.noClientProfiles' | translate }}</p>

@@ -61,6 +61,13 @@ export class SecureMcpSettingsComponent implements OnInit, OnDestroy {
     allowed: 'secureMcp.permanentlyAllow',
     stale: 'secureMcp.connectionStale',
   }
+  readonly connectionAuthorizationChoices = ['ask', 'allowed'] as const
+  readonly pairingAuthorizationChoices = [
+    { value: 'session', labelKey: 'secureMcp.nextSession' },
+    { value: '24h', labelKey: 'secureMcp.next24Hours' },
+    { value: 'permanent', labelKey: 'secureMcp.permanentPermission' },
+    { value: 'none', labelKey: 'secureMcp.clearAuthorization' },
+  ]
   readonly serviceErrors: Record<string, string> = {
     'Could not load MCP credentials or start the local service. Check the private credential file and port availability.': 'secureMcp.runtimeLoadError',
     'Service stopped for this run, but the configuration was not saved. Retry before restarting Tabby.': 'secureMcp.runtimeStopError',
@@ -257,6 +264,17 @@ export class SecureMcpSettingsComponent implements OnInit, OnDestroy {
   }
   trackClient(_index: number, client: ClientCredentialView): string { return client.id }
   trackProfile(_index: number, row: SecureMcpSettingsRow): string { return row.id }
+  closeAuthorizationPicker(picker: HTMLDetailsElement, trigger: HTMLElement, event?: Event): void {
+    if (!picker.open) return
+    event?.stopPropagation()
+    trigger.focus()
+    picker.open = false
+  }
+
+  onAuthorizationPickerFocusOut(picker: HTMLDetailsElement, event: FocusEvent): void {
+    if (!(event.relatedTarget instanceof Node) || !picker.contains(event.relatedTarget)) picker.open = false
+  }
+
   clientPermission(client: ClientCredentialView): string {
     if (client.permission.kind === 'session') return 'secureMcp.sessionPermissionPending'
     if (client.permission.kind === 'permanent') return 'secureMcp.permanentPermission'
@@ -274,8 +292,7 @@ export class SecureMcpSettingsComponent implements OnInit, OnDestroy {
     } catch { return 'stale' }
   }
 
-  async onChangeClientConnection(client: ClientCredentialView, row: SecureMcpSettingsRow, choice: string, select?: HTMLSelectElement): Promise<void> {
-    if (select) select.value = ''
+  async onChangeClientConnection(client: ClientCredentialView, row: SecureMcpSettingsRow, choice: string): Promise<void> {
     if (!row.selected || (choice !== 'ask' && choice !== 'allowed')) return
     await this.clientAction(async () => {
       const credentials = this.runtime!.credentials
@@ -369,8 +386,7 @@ export class SecureMcpSettingsComponent implements OnInit, OnDestroy {
     await this.clientAction(() => this.runtime!.credentials.revoke(id), 'secureMcp.errorRevokeClient')
   }
 
-  async onChangeClientPermission(id: string, generation: number, duration: string, select?: HTMLSelectElement): Promise<void> {
-    if (select) select.value = ''
+  async onChangeClientPermission(id: string, generation: number, duration: string): Promise<void> {
     if (duration !== 'none' && duration !== 'session' && duration !== '24h' && duration !== 'permanent') return
     await this.clientAction(async () => {
       await this.runtime!.credentials.setPermission(id, generation, duration)

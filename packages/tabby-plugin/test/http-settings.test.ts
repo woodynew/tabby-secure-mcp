@@ -26,16 +26,12 @@ describe('named MCP credentials in settings', () => {
       await component.ngOnInit()
       const row = component.rows[0]!
       expect(component.clientConnectionState(a, row)).toBe('ask')
-      const select = { value: 'allowed' } as HTMLSelectElement
       const setConnection = vi.spyOn(credentials, 'setConnectionPermission').mockRejectedValueOnce(new Error('disk full'))
-      await component.onChangeClientConnection(a, row, select.value, select)
-      expect(select.value).toBe('')
+      await component.onChangeClientConnection(a, row, 'allowed')
       expect(component.clientConnectionState(a, row)).toBe('ask')
       expect(component.error).toBe('secureMcp.errorSaveConnection')
-      select.value = 'allowed'
-      await component.onChangeClientConnection(a, row, select.value, select)
+      await component.onChangeClientConnection(a, row, 'allowed')
       expect(setConnection).toHaveBeenCalledTimes(2)
-      expect(select.value).toBe('')
       expect(component.clientConnectionState(a, row)).toBe('allowed')
       expect(component.clientConnectionState(b, row)).toBe('ask')
       expect(memory.effectiveGrant('p', stableProfileDigest(profile)).operationTier).toBe('none')
@@ -64,21 +60,17 @@ describe('named MCP credentials in settings', () => {
     await component.onChangeClientPermission('id', 3, 'untrusted')
     expect(credentials.setPermission).toHaveBeenCalledTimes(1)
   })
-  it('returns the pairing dropdown to its prompt so the same duration can be retried or renewed', async () => {
+  it('retries the same pairing authorization duration after a storage failure', async () => {
     const setPermission = vi.fn(async () => {}).mockRejectedValueOnce(new Error('disk full'))
     const component = new SecureMcpSettingsComponent({} as never, {} as never, {} as never, {
       credentials: { setPermission }, isMainWindow: true,
     } as never)
-    const select = { value: '24h' } as HTMLSelectElement
-    const firstSave = component.onChangeClientPermission('id', 2, select.value, select)
-    expect(select.value).toBe('')
+    const firstSave = component.onChangeClientPermission('id', 2, '24h')
     expect(component.saving).toBe(true)
     await firstSave
     expect(component.error).toBe('secureMcp.errorUpdatePermission')
 
-    select.value = '24h'
-    await component.onChangeClientPermission('id', 2, select.value, select)
-    expect(select.value).toBe('')
+    await component.onChangeClientPermission('id', 2, '24h')
     expect(component.error).toBeNull()
     expect(setPermission).toHaveBeenNthCalledWith(2, 'id', 2, '24h')
   })

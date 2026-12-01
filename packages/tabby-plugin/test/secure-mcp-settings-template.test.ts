@@ -21,9 +21,10 @@ describe('Secure MCP settings template', () => {
     expect(secureMcpSettingsTemplate).toContain('onClosePolicyChange(')
     expect(secureMcpSettingsTemplate).toContain("'secureMcp.commandSessionsHelp' | translate")
   })
-  it('saves pairing and SSH connection authorization from their own dropdown changes', () => {
-    expect(secureMcpSettingsTemplate).toContain('(change)="onChangeClientConnection(client, row, connectionChoice.value, connectionChoice)"')
-    expect(secureMcpSettingsTemplate).toContain('(change)="onChangeClientPermission(client.id, client.generation, permissionChoice.value, permissionChoice)"')
+  it('saves pairing and SSH authorization only when a permission option is activated', () => {
+    expect(secureMcpSettingsTemplate).toMatch(/<button[^>]*\(click\)="[^"]*onChangeClientConnection\(client, row, choice\)"/)
+    expect(secureMcpSettingsTemplate).toMatch(/<button[^>]*\(click\)="[^"]*onChangeClientPermission\(client.id, client.generation, choice.value\)"/)
+    expect(secureMcpSettingsTemplate).not.toMatch(/\(change\)="onChangeClient(?:Connection|Permission)\(/)
     expect(secureMcpSettingsTemplate).not.toContain("'secureMcp.applyAuthorization' | translate")
     expect(secureMcpSettingsTemplate).not.toContain("'secureMcp.applyConnectionAuthorization' | translate")
     expect(secureMcpSettingsTemplate).toContain('[disabled]="!canManage || (saving && !row.selected)"')
