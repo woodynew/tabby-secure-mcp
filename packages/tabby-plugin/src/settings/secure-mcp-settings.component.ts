@@ -56,6 +56,11 @@ export class SecureMcpSettingsComponent implements OnInit, OnDestroy {
     secondary: 'secureMcp.serviceSecondary',
     error: 'secureMcp.serviceError',
   }
+  readonly connectionAuthorizationLabels = {
+    ask: 'secureMcp.askWhenUsed',
+    allowed: 'secureMcp.permanentlyAllow',
+    stale: 'secureMcp.connectionStale',
+  }
   readonly serviceErrors: Record<string, string> = {
     'Could not load MCP credentials or start the local service. Check the private credential file and port availability.': 'secureMcp.runtimeLoadError',
     'Service stopped for this run, but the configuration was not saved. Retry before restarting Tabby.': 'secureMcp.runtimeStopError',
@@ -117,7 +122,7 @@ export class SecureMcpSettingsComponent implements OnInit, OnDestroy {
   get canManage(): boolean { return this.runtime?.isMainWindow ?? true }
   get clients(): ClientCredentialView[] { return this.runtime?.credentials.list() ?? [] }
   get selectedClient(): ClientCredentialView | undefined { return this.clients.find(client => client.id === this.selectedClientId) ?? this.clients[0] }
-  // Key the detail view so native select drafts cannot leak across client identities.
+  // Keep the detail view scoped to the selected client identity.
   get selectedClientView(): ClientCredentialView[] { const client = this.selectedClient; return client ? [client] : [] }
   get selectedRows(): SecureMcpSettingsRow[] { return this.rows.filter(row => row.selected) }
   get defaultCommandRules(): ApprovedCommandRule[] {
@@ -251,18 +256,13 @@ export class SecureMcpSettingsComponent implements OnInit, OnDestroy {
     }
   }
   trackClient(_index: number, client: ClientCredentialView): string { return client.id }
+  trackProfile(_index: number, row: SecureMcpSettingsRow): string { return row.id }
   clientPermission(client: ClientCredentialView): string {
     if (client.permission.kind === 'session') return 'secureMcp.sessionPermissionPending'
     if (client.permission.kind === 'permanent') return 'secureMcp.permanentPermission'
     if (client.permission.kind === 'until') return 'secureMcp.untilPermission'
     if (this.runtime?.sessions().some(session => session.clientId === client.id && session.state === 'approved' && session.duration === 'session')) return 'secureMcp.sessionPermissionActive'
     return 'secureMcp.noRememberedPermission'
-  }
-
-  clientPermissionChoice(client: ClientCredentialView): string {
-    if (client.permission.kind === 'until') return '24h'
-    if (client.permission.kind === 'none' && this.runtime?.sessions().some(session => session.clientId === client.id && session.state === 'approved' && session.duration === 'session')) return 'session'
-    return client.permission.kind
   }
 
   clientConnectionState(client: ClientCredentialView, row: SecureMcpSettingsRow): 'ask' | 'allowed' | 'stale' {
@@ -274,7 +274,8 @@ export class SecureMcpSettingsComponent implements OnInit, OnDestroy {
     } catch { return 'stale' }
   }
 
-  async onChangeClientConnection(client: ClientCredentialView, row: SecureMcpSettingsRow, choice: string): Promise<void> {
+  async onChangeClientConnection(client: ClientCredentialView, row: SecureMcpSettingsRow, choice: string, select?: HTMLSelectElement): Promise<void> {
+    if (select) select.value = ''
     if (!row.selected || (choice !== 'ask' && choice !== 'allowed')) return
     await this.clientAction(async () => {
       const credentials = this.runtime!.credentials
@@ -368,7 +369,8 @@ export class SecureMcpSettingsComponent implements OnInit, OnDestroy {
     await this.clientAction(() => this.runtime!.credentials.revoke(id), 'secureMcp.errorRevokeClient')
   }
 
-  async onChangeClientPermission(id: string, generation: number, duration: string): Promise<void> {
+  async onChangeClientPermission(id: string, generation: number, duration: string, select?: HTMLSelectElement): Promise<void> {
+    if (select) select.value = ''
     if (duration !== 'none' && duration !== 'session' && duration !== '24h' && duration !== 'permanent') return
     await this.clientAction(async () => {
       await this.runtime!.credentials.setPermission(id, generation, duration)

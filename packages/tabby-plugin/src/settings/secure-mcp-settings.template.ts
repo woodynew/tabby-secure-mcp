@@ -49,15 +49,31 @@ export const secureMcpSettingsTemplate = `
         <div class="client-details">
           <div class="client-title"><h2>{{ client.name }}</h2><details><summary>{{ 'secureMcp.renameClient' | translate }}</summary><label>{{ 'secureMcp.credentialName' | translate }}<input type="text" maxlength="80" [value]="client.name" [disabled]="!canManage || saving" (change)="onRenameClient(client.id, $any($event.target).value, $any($event.target))" /></label></details></div>
           <section class="panel"><div class="panel-body setting-row"><div><h3>{{ 'secureMcp.pairingAuthorization' | translate }}</h3><p class="muted">{{ clientPermission(client) | translate:{ expiresAt: $any(client.permission).expiresAt | date:'medium' } }}</p></div><div class="actions">
-            <label class="sr-only" for="client-permission">{{ 'secureMcp.pairingAuthorization' | translate }}</label><select id="client-permission" #permissionChoice [value]="clientPermissionChoice(client)" [disabled]="!canManage || saving"><option value="session">{{ 'secureMcp.nextSession' | translate }}</option><option value="24h">{{ 'secureMcp.next24Hours' | translate }}</option><option value="permanent">{{ 'secureMcp.permanentPermission' | translate }}</option><option value="none">{{ 'secureMcp.clearAuthorization' | translate }}</option></select>
-            <button type="button" class="btn btn-sm btn-outline-primary" [disabled]="!canManage || saving" (click)="onChangeClientPermission(client.id, client.generation, permissionChoice.value)">{{ 'secureMcp.applyAuthorization' | translate }}</button>
-          </div><p class="muted">{{ 'secureMcp.applyAuthorizationHelp' | translate }}</p></div></section>
+            <label class="sr-only" for="client-permission">{{ 'secureMcp.pairingAuthorization' | translate }}</label>
+            <select id="client-permission" #permissionChoice aria-describedby="client-permission-help" [disabled]="!canManage || saving" (change)="onChangeClientPermission(client.id, client.generation, permissionChoice.value, permissionChoice)">
+              <option value="" disabled selected>{{ 'secureMcp.changePairingAuthorization' | translate }}</option>
+              <option value="session">{{ 'secureMcp.nextSession' | translate }}</option>
+              <option value="24h">{{ 'secureMcp.next24Hours' | translate }}</option>
+              <option value="permanent">{{ 'secureMcp.permanentPermission' | translate }}</option>
+              <option value="none">{{ 'secureMcp.clearAuthorization' | translate }}</option>
+            </select>
+          </div><p id="client-permission-help" class="muted">{{ 'secureMcp.pairingAuthorizationHelp' | translate }}</p></div></section>
           <section class="panel"><div class="panel-head"><div><h3>{{ 'secureMcp.connectionsAndCommands' | translate }}</h3><p class="muted">{{ 'secureMcp.connectionAuthorizationHelp' | translate }}</p></div><span class="badge">{{ selectedRows.length }}</span></div>
             <div *ngIf="loading" class="panel-body muted">{{ 'secureMcp.loadingProfiles' | translate }}</div>
-            <div class="connection-row" *ngFor="let row of selectedRows">
-              <div class="connection-info"><strong>{{ row.displayName }}</strong><p *ngIf="clientCommandSummary(client, row) as summary" class="muted connection-meta">{{ 'secureMcp.commandSummary' | translate:summary }}<span *ngIf="summary.stale" class="warning">{{ 'secureMcp.commandSetStale' | translate }}</span></p></div>
-              <label><span class="sr-only">{{ 'secureMcp.connectionAuthorization' | translate }}</span><select #connectionChoice [value]="clientConnectionState(client, row)" [disabled]="!canManage || saving"><option value="ask">{{ 'secureMcp.askWhenUsed' | translate }}</option><option value="allowed">{{ 'secureMcp.permanentlyAllow' | translate }}</option><option *ngIf="clientConnectionState(client, row) === 'stale'" value="stale" selected disabled>{{ 'secureMcp.connectionStale' | translate }}</option></select></label>
-              <button type="button" class="btn btn-sm btn-outline-primary" [disabled]="!canManage || saving || connectionChoice.value === 'stale'" (click)="onChangeClientConnection(client, row, connectionChoice.value)">{{ 'secureMcp.applyConnectionAuthorization' | translate }}</button>
+            <div class="connection-row" *ngFor="let row of selectedRows; trackBy: trackProfile">
+              <div class="connection-info"><strong>{{ row.displayName }}</strong>
+                <ng-container *ngIf="clientCommandSummary(client, row) as summary">
+                  <p class="muted connection-meta">{{ 'secureMcp.commandSummary' | translate:summary }}</p>
+                  <p *ngIf="summary.stale" class="warning connection-meta">{{ 'secureMcp.commandSetStale' | translate }}</p>
+                </ng-container>
+              </div>
+              <label><span class="sr-only">{{ 'secureMcp.connectionAuthorization' | translate }}</span>
+                <select #connectionChoice [disabled]="!canManage || saving || loading" (change)="onChangeClientConnection(client, row, connectionChoice.value, connectionChoice)">
+                  <option value="" disabled selected>{{ 'secureMcp.currentConnectionAuthorization' | translate:{ state: (connectionAuthorizationLabels[clientConnectionState(client, row)] | translate) } }}</option>
+                  <option value="ask">{{ 'secureMcp.askWhenUsed' | translate }}</option>
+                  <option value="allowed">{{ 'secureMcp.permanentlyAllow' | translate }}</option>
+                </select>
+              </label>
               <button type="button" class="btn btn-sm btn-outline-secondary" [disabled]="!canManage || saving" (click)="onOpenClientCommands(client, row)">{{ 'secureMcp.editCommandSet' | translate }}</button>
               <label><input type="checkbox" [checked]="clientFileTransferEnabled(client, row)" [disabled]="!canManage || saving" (change)="onChangeClientFileTransfer(client, row, $any($event.target).checked, $any($event.target))" /> {{ 'secureMcp.enableFileTransfer' | translate }}</label>
             </div><p *ngIf="!loading && selectedRows.length === 0" class="panel-body muted">{{ 'secureMcp.noClientProfiles' | translate }}</p>

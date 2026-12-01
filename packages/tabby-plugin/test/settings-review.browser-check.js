@@ -5,10 +5,11 @@ async function checkStaleConnectionSelection() {
   zone.run(() => component.onSelectClient('b'));
   await new Promise(resolve => setTimeout(resolve, 40));
   const select = document.querySelector('.connection-row select');
-  const apply = document.querySelector('.connection-row button');
   if (component.clientConnectionState(component.selectedClient, component.rows[0]) !== 'stale') throw new Error('Fixture did not produce a stale connection');
-  if (select.value !== 'stale' || !select.selectedOptions[0]?.disabled || !apply.disabled) throw new Error('Stale authorization is not selected, or its Apply button is enabled');
-  return { selected: select.value, applyDisabled: apply.disabled };
+  const prompt = select.selectedOptions[0];
+  if (select.value !== '' || !prompt?.disabled || !prompt.textContent.includes('连接配置已变更')) throw new Error('The dropdown does not show the stale authorization as its current status');
+  if (select.disabled || select.querySelector('option[value="allowed"]').disabled) throw new Error('Reauthorization is not available');
+  return { status: prompt.textContent.trim(), canReauthorize: true };
 }
 
 async function checkVisibleCommandSetError(kind = 'draft') {

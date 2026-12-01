@@ -70,6 +70,7 @@ export const secureMcpSettingsStyles = `
 .secure-mcp-settings .create-client label { flex: 1 1 12rem; margin: 0; }
 .secure-mcp-settings .connection-row { display: flex; flex-wrap: wrap; align-items: center; gap: .7rem; padding: 1rem; }
 .secure-mcp-settings .connection-row + .connection-row { border-top: 1px solid var(--mcp-line); }
+.secure-mcp-settings .connection-row > label { max-width: 100%; min-width: 0; margin: 0; }
 .secure-mcp-settings .connection-info { flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere; }
 .secure-mcp-settings .connection-meta { font-size: .9em; margin-top: .3rem; }
 .secure-mcp-settings .quiet-note { padding: 1rem; background: var(--mcp-panel); border-radius: 5px; margin: 1rem 0; }
