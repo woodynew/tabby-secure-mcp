@@ -56,6 +56,18 @@ export class SecureMcpSettingsComponent implements OnInit, OnDestroy {
     secondary: 'secureMcp.serviceSecondary',
     error: 'secureMcp.serviceError',
   }
+  readonly connectionAuthorizationLabels = {
+    ask: 'secureMcp.askWhenUsed',
+    allowed: 'secureMcp.permanentlyAllow',
+    stale: 'secureMcp.connectionStale',
+  }
+  readonly connectionAuthorizationChoices = ['ask', 'allowed'] as const
+  readonly pairingAuthorizationChoices = [
+    { value: 'session', labelKey: 'secureMcp.nextSession' },
+    { value: '24h', labelKey: 'secureMcp.next24Hours' },
+    { value: 'permanent', labelKey: 'secureMcp.permanentPermission' },
+    { value: 'none', labelKey: 'secureMcp.clearAuthorization' },
+  ]
   readonly serviceErrors: Record<string, string> = {
     'Could not load MCP credentials or start the local service. Check the private credential file and port availability.': 'secureMcp.runtimeLoadError',
     'Service stopped for this run, but the configuration was not saved. Retry before restarting Tabby.': 'secureMcp.runtimeStopError',
@@ -117,7 +129,7 @@ export class SecureMcpSettingsComponent implements OnInit, OnDestroy {
   get canManage(): boolean { return this.runtime?.isMainWindow ?? true }
   get clients(): ClientCredentialView[] { return this.runtime?.credentials.list() ?? [] }
   get selectedClient(): ClientCredentialView | undefined { return this.clients.find(client => client.id === this.selectedClientId) ?? this.clients[0] }
-  // Key the detail view so native select drafts cannot leak across client identities.
+  // Keep the detail view scoped to the selected client identity.
   get selectedClientView(): ClientCredentialView[] { const client = this.selectedClient; return client ? [client] : [] }
   get selectedRows(): SecureMcpSettingsRow[] { return this.rows.filter(row => row.selected) }
   get defaultCommandRules(): ApprovedCommandRule[] {
@@ -251,18 +263,24 @@ export class SecureMcpSettingsComponent implements OnInit, OnDestroy {
     }
   }
   trackClient(_index: number, client: ClientCredentialView): string { return client.id }
+  trackProfile(_index: number, row: SecureMcpSettingsRow): string { return row.id }
+  closeAuthorizationPicker(picker: HTMLDetailsElement, trigger: HTMLElement, event?: Event): void {
+    if (!picker.open) return
+    event?.stopPropagation()
+    trigger.focus()
+    picker.open = false
+  }
+
+  onAuthorizationPickerFocusOut(picker: HTMLDetailsElement, event: FocusEvent): void {
+    if (!(event.relatedTarget instanceof Node) || !picker.contains(event.relatedTarget)) picker.open = false
+  }
+
   clientPermission(client: ClientCredentialView): string {
     if (client.permission.kind === 'session') return 'secureMcp.sessionPermissionPending'
     if (client.permission.kind === 'permanent') return 'secureMcp.permanentPermission'
     if (client.permission.kind === 'until') return 'secureMcp.untilPermission'
     if (this.runtime?.sessions().some(session => session.clientId === client.id && session.state === 'approved' && session.duration === 'session')) return 'secureMcp.sessionPermissionActive'
     return 'secureMcp.noRememberedPermission'
-  }
-
-  clientPermissionChoice(client: ClientCredentialView): string {
-    if (client.permission.kind === 'until') return '24h'
-    if (client.permission.kind === 'none' && this.runtime?.sessions().some(session => session.clientId === client.id && session.state === 'approved' && session.duration === 'session')) return 'session'
-    return client.permission.kind
   }
 
   clientConnectionState(client: ClientCredentialView, row: SecureMcpSettingsRow): 'ask' | 'allowed' | 'stale' {

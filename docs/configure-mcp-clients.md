@@ -43,12 +43,12 @@ Use separate credentials for different connection clients. Authorization binds c
 
 ### Change or clear a client's permission
 
-In the main window, open **Settings → Secure MCP → Named client credentials**, locate its name, choose **MCP access authorization (pairing)**, then click **Apply authorization**. This also works before the client's first connection:
+In the main window, open **Settings → Secure MCP → Named client credentials** and select the client. Under **MCP access authorization (pairing)**, pick an option from **Change authorization**. The selection takes effect immediately, even before the client's first connection.
 
 | Choice | Result |
 | --- | --- |
 | This session (next connection only) | Disconnects the current session and approves the next connection once, for up to 24 hours. Further reconnects need approval; restarting Tabby discards even an unused session grant. |
-| 24 hours from now | Disconnects the current session and saves a new 24-hour deadline, starting when Apply is clicked. |
+| 24 hours from now | Disconnects the current session and saves a new 24-hour deadline starting at the time of selection. Choose it again to renew. |
 | Permanent | Disconnects the current session and saves permission until revoked, reset or changed. |
 | Clear authorization | Disconnects the current session, clears remembered/unused session permission and requires approval on the next connection. |
 
@@ -60,11 +60,11 @@ Permanent client permission grants access to the MCP tools, not blanket SSH cont
 
 ## SSH connection authorization per client
 
-Each named client's card lists the globally whitelisted SSH profiles under **SSH connection authorization**. Select **Permanently allow** or **Ask when used**, then click **Apply connection authorization**. A client does not need to be online, or to have connected previously, to receive this permission.
+Each named client's card lists the globally whitelisted SSH profiles under **SSH connection authorization**. Select **Permanently allow** or **Ask when used** to save that choice immediately. You can set this permission for an offline client before its first connection.
 
 - **Permanently allow** remembers permission for this credential and profile, including across Tabby restarts. Both opening an SSH tab and running a command that creates a tab check it. Command approval modes remain separately enforced.
-- **Ask when used** clears the saved permission. The next applicable tool call shows the connection approval dialog; Allow saves permission only for that client and profile. Reject, cancellation, blur and timeout do not grant permission.
-- **Profile changed — authorization required** means its saved security digest no longer matches. Review the profile, select Permanently allow, and apply again, or approve its next request.
+- **Ask when used** clears the saved connection and file transfer permissions and the local command rules for this client and profile. It also turns off global rule inheritance for that pair. The next applicable tool call shows the connection approval dialog. Allow saves permission only for that client and profile. Rejecting, cancelling, leaving the dialog and timing out all leave it unapproved.
+- **Profile changed — authorization required** means its saved security digest no longer matches. Review the profile and select **Permanently allow**, or approve its next request.
 
 Clients with identical names remain independent. Renaming a client or editing its pairing lifetime retains its SSH connection permissions. Resetting its credential clears both pairing and connection permissions; revoking it deletes them. Revocation prevents pending requests from opening connections or sending commands, but cannot undo a command already sent to the remote machine.
 

@@ -21,9 +21,12 @@ describe('Secure MCP settings template', () => {
     expect(secureMcpSettingsTemplate).toContain('onClosePolicyChange(')
     expect(secureMcpSettingsTemplate).toContain("'secureMcp.commandSessionsHelp' | translate")
   })
-  it('retains per-client connection grants without restoring the global open-grant control', () => {
-    expect(secureMcpSettingsTemplate).toContain('onChangeClientConnection(client, row, connectionChoice.value)')
-    expect(secureMcpSettingsTemplate).toContain('onChangeClientPermission(client.id, client.generation, permissionChoice.value)')
+  it('saves pairing and SSH authorization only when a permission option is activated', () => {
+    expect(secureMcpSettingsTemplate).toMatch(/<button[^>]*\(click\)="[^"]*onChangeClientConnection\(client, row, choice\)"/)
+    expect(secureMcpSettingsTemplate).toMatch(/<button[^>]*\(click\)="[^"]*onChangeClientPermission\(client.id, client.generation, choice.value\)"/)
+    expect(secureMcpSettingsTemplate).not.toMatch(/\(change\)="onChangeClient(?:Connection|Permission)\(/)
+    expect(secureMcpSettingsTemplate).not.toContain("'secureMcp.applyAuthorization' | translate")
+    expect(secureMcpSettingsTemplate).not.toContain("'secureMcp.applyConnectionAuthorization' | translate")
     expect(secureMcpSettingsTemplate).toContain('[disabled]="!canManage || (saving && !row.selected)"')
     expect(secureMcpSettingsTemplate).not.toContain('onRevokeOpen(')
     expect(secureMcpSettingsTemplate).not.toContain('row.openSession')
