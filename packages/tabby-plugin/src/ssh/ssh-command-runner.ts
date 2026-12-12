@@ -43,8 +43,8 @@ export async function runSingleSshCommand(input: {
   deadlineMonotonicMs: number
   clock: MonotonicClock
   scheduler: ApprovalScheduler
-  beforeSend?: () => Promise<'not_approved' | 'audit_unavailable' | 'target_unavailable' | undefined>
-  validateBeforeSend?: () => boolean
+  beforeSend?: () => Promise<'cancelled' | 'not_approved' | 'audit_unavailable' | 'target_unavailable' | undefined>
+  validateBeforeSend?: () => 'cancelled' | 'not_approved' | 'target_unavailable' | undefined
 }): Promise<SingleCommandRun> {
   if (typeof input.tab.sendInput !== 'function' || !input.tab.output$ || !input.tab.frontendReady$) {
     return { ok: false, reason: 'not_ready' }
@@ -100,7 +100,9 @@ export async function runSingleSshCommand(input: {
     if (denied) return { ok: false, reason: denied }
     if (input.signal?.aborted) return { ok: false, reason: 'cancelled' }
     if (input.clock.now() >= input.deadlineMonotonicMs) return { ok: false, reason: 'expired' }
-    if (input.tab.session !== session || !session?.open || input.validateBeforeSend?.() === false) return { ok: false, reason: 'not_approved' }
+    if (input.tab.session !== session || !session?.open) return { ok: false, reason: 'target_unavailable' }
+    const invalid = input.validateBeforeSend?.()
+    if (invalid) return { ok: false, reason: invalid }
     collector = new CommandOutputCollector(input.markerNonce, MAX_SSH_COMMAND_OUTPUT_BYTES)
     const split = Math.ceil(input.markerNonce.length / 2)
     const script = `printf '\\036%s%s:start\\037' "$1" "$2"; (${input.command}) </dev/null; printf '\\036%s%s:end\\037' "$1" "$2"`

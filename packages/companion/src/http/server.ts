@@ -155,7 +155,7 @@ export class EmbeddedMcpServer {
     return deadline
   }
 
-  private async approve(session: Session, declaredName: unknown): Promise<void> {
+  private beginApproval(session: Session, declaredName: unknown): Promise<void> | undefined {
     session.state = 'pending'
     session.timer = setTimeout(() => this.retire(session), APPROVAL_WINDOW_MS)
     session.timer.unref?.()
@@ -164,9 +164,19 @@ export class EmbeddedMcpServer {
       const permission = this.options.credentials.permission(session.client.id)
       const now = Date.now()
       const sessionOnly = permission.kind === 'session' && this.options.credentials.consumeSessionPermission(session.client.id, session.client.generation)
-      const remembered = sessionOnly || permission.kind === 'permanent' || (permission.kind === 'until' && permission.approvedAt <= now && now < permission.expiresAt && performance.now() < this.finiteDeadline(session.client, permission))
+      if (sessionOnly) return this.finishApproval(session, 'session', true)
+      if (permission.kind === 'permanent') return this.finishApproval(session, 'permanent', true)
+      if (permission.kind === 'until' && permission.approvedAt <= now && now < permission.expiresAt && performance.now() < this.finiteDeadline(session.client, permission)) {
+        return this.finishApproval(session, '24h', true)
+      }
       const name = typeof declaredName === 'string' ? [...declaredName.replace(/[\p{Cc}\p{Cf}]/gu, '')].slice(0, 80).join('') : ''
-      const duration = remembered ? (sessionOnly ? 'session' : permission.kind === 'permanent' ? 'permanent' : '24h') : await abortRace(this.options.approveClient(session.client, session.abort.signal, name), session.abort.signal, null)
+      void abortRace(this.options.approveClient(session.client, session.abort.signal, name), session.abort.signal, null)
+        .then(duration => this.finishApproval(session, duration, false))
+    } catch { this.retire(session) }
+  }
+
+  private async finishApproval(session: Session, duration: ApprovalDuration | null, remembered: boolean): Promise<void> {
+    try {
       const approvalMonotonic = performance.now()
       const approvalWall = Date.now()
       if (!this.current(session)) return
@@ -301,7 +311,17 @@ export class EmbeddedMcpServer {
       ))
       if (fresh) {
         if (response.status !== 200 || signal.aborted || !this.current(session)) this.retire(session)
-        else void this.approve(session, (body?.params as { clientInfo?: { name?: unknown } } | undefined)?.clientInfo?.name)
+        else {
+          const automaticApproval = this.beginApproval(session, (body?.params as { clientInfo?: { name?: unknown } } | undefined)?.clientInfo?.name)
+          if (automaticApproval) {
+            await abortRace(automaticApproval, AbortSignal.any([signal, session.abort.signal]), undefined)
+          }
+          if (signal.aborted || !this.current(session) || (automaticApproval && session.state !== 'approved')) {
+            this.retire(session)
+            deny(503, 'Session approval unavailable')
+            return
+          }
+        }
       }
       await writeResponse(res, response)
     } catch (error) {

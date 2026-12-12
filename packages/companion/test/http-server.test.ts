@@ -181,6 +181,65 @@ describe('embedded HTTP trust and session boundaries', () => {
     expect(h.calls[0].signal.aborted).toBe(false)
   })
 
+  it('finishes remembered approval before the client can send its first SSH command', async () => {
+    const credentials = new Credentials()
+    await credentials.grant('A', 1, 'permanent')
+    let releaseAudit!: () => void
+    const auditGate = new Promise<void>(resolve => { releaseAudit = resolve })
+    const audit = vi.fn(async event => { if (event === 'pairing_decision') await auditGate })
+    const approveClient = vi.fn(async () => null)
+    const dispatch = vi.fn<EmbeddedMcpOptions['dispatch']>(async () => ({
+      ok: true, result: { status: 'completed', command_risk: 'unknown', output: 'fixture-host', truncated: false },
+    }))
+    const h = await setup({ approveClient, dispatch, audit }, credentials)
+    const initializing = raw(h.url)
+    try {
+      await vi.waitFor(() => expect(audit).toHaveBeenCalledWith('pairing_decision', 'ok'))
+      // A second request completes while the first response is waiting on audit.
+      const other = await raw(h.url, init, { Authorization: 'Bearer token-B' })
+      expect(other.status).toBe(503)
+      await other.text()
+      const pending = Symbol('pending')
+      expect(await Promise.race([initializing, Promise.resolve(pending)])).toBe(pending)
+      expect(dispatch).not.toHaveBeenCalled()
+    } finally { releaseAudit() }
+    const initialized = await initializing
+    const sessionId = initialized.headers.get('mcp-session-id')!
+    expect(initialized.status).toBe(200)
+    expect(sessionId).toBeTruthy()
+    await initialized.text()
+    const headers = { 'Mcp-Session-Id': sessionId }
+    expect((await raw(h.url, { jsonrpc: '2.0', method: 'notifications/initialized' }, headers)).status).toBe(202)
+    const call = { ...listCall, params: { name: 'run_authorized_ssh_command', arguments: { profile_ref: 'ref', command: 'hostname' } } }
+    const response = await raw(h.url, call, headers)
+    expect((await response.json()).result.structuredContent.output).toBe('fixture-host')
+    expect(dispatch).toHaveBeenCalledTimes(1)
+    expect(approveClient).not.toHaveBeenCalled()
+  })
+
+  it('bounds initialization when the remembered approval audit stalls', async () => {
+    const credentials = new Credentials()
+    await credentials.grant('A', 1, 'permanent')
+    let startAudit!: () => void
+    let releaseAudit!: () => void
+    const auditStarted = new Promise<void>(resolve => { startAudit = resolve })
+    const auditGate = new Promise<void>(resolve => { releaseAudit = resolve })
+    const h = await setup({ audit: async event => {
+      if (event === 'pairing_decision') { startAudit(); await auditGate }
+    } }, credentials)
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date', 'performance'] })
+    const initializing = raw(h.url)
+    try {
+      await auditStarted
+      await vi.advanceTimersByTimeAsync(60_000)
+      const response = await initializing
+      expect(response.status).toBe(503)
+      expect(response.headers.get('mcp-session-id')).toBeNull()
+      await response.text()
+      expect(h.server.sessionViews()).toEqual([])
+    } finally { releaseAudit() }
+  })
+
   it('rejects malformed close inputs before dispatch and forwards bounded tab refs with request context', async () => {
     const dispatch = vi.fn(async () => ({ ok: true as const, result: { status: 'closed' } }))
     const h = await setup({ dispatch })
@@ -555,6 +614,8 @@ describe('embedded HTTP trust and session boundaries', () => {
     await credentials.grant('A', 1, 'permanent')
     const h = await setup({ audit: async event => { if (event === 'pairing_decision') throw new Error('secret stack') } }, credentials)
     const res = await raw(h.url)
+    expect(res.status).toBe(503)
+    expect(res.headers.get('mcp-session-id')).toBeNull()
     expect(await res.text()).not.toContain('secret stack')
     await vi.waitFor(() => expect(h.server.sessionViews()).toEqual([]))
     expect(h.calls).toEqual([])
