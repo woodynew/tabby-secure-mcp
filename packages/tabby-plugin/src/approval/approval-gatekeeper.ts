@@ -551,10 +551,13 @@ export class ApprovalGatekeeper {
           beforeSend: async () => {
             if (!await this.auditCritical('command_authorized', request.requestId, { approvalMode: mode, commandRisk: analysis.risk, commandRuleId })) return 'audit_unavailable'
             const current = check()
-            if (current.ok) executionSession = commandTab.session ?? undefined
-            return current.ok ? undefined : current.code === 'target_unavailable' ? 'target_unavailable' : 'not_approved'
+            if (!current.ok) return current.code
+            executionSession = commandTab.session ?? undefined
           },
-          validateBeforeSend: () => check().ok,
+          validateBeforeSend: () => {
+            const current = check()
+            return current.ok ? undefined : current.code
+          },
         })
         if (tabLease) leaseReusable = ran.ok ? ran.completionConfirmed : !ran.started
         if (!ran.ok) {
@@ -655,7 +658,7 @@ export class ApprovalGatekeeper {
     enforceDeadline: boolean,
     revision?: number,
     remembered = false,
-  ): { ok: true; profile: PartialProfile<Profile> } | { ok: false; code: ApprovalErrorCode } {
+  ): { ok: true; profile: PartialProfile<Profile> } | { ok: false; code: 'cancelled' | 'not_approved' | 'target_unavailable' } {
     if (request.signal?.aborted) return { ok: false, code: 'cancelled' }
     if (!this.connectionCurrent(request.connection)) return { ok: false, code: 'not_approved' }
     if (this.leaseEpochSource() !== request.leaseEpoch || (enforceDeadline && this.clock.now() >= request.deadlineMonotonicMs) || (revision !== undefined && this.memory?.revision?.() !== revision)) return { ok: false, code: 'not_approved' }

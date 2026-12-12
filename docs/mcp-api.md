@@ -14,8 +14,11 @@ the endpoint and managing credentials.
   returns 405. Requests must use IPv4 loopback and the corresponding `Host`
   header. Requests with an `Origin` header are refused.
 - Each tool requires a current client credential and approved MCP session. The
-  Tabby UI is where users manage whitelists, connection grants, command modes,
-  and file transfer permissions.
+  service restores remembered approval and records it in the audit log before
+  returning a successful initialization. If it cannot finish, initialization
+  returns 503. A session that requires human approval can initialize while
+  awaiting the Tabby prompt. Users manage whitelists, connection grants, command
+  modes, and file transfer permissions in the Tabby UI.
 - Send tool arguments as an object in `tools/call.params.arguments`. The tools
   reject unknown arguments. `profile_ref` and `tab_ref` are opaque strings of
   1–256 UTF-16 code units. Obtain them from results and treat them as scoped
@@ -79,8 +82,8 @@ list profiles has this JSON body:
 HTTP and JSON-RPC errors are separate from tool results. Common HTTP failures
 are 401 (invalid credential), 403 (forbidden request), 404 (endpoint or session
 missing), 405 (unsupported method), 413 (body or value exceeds a limit), 415
-(JSON content type required), 429 (initialization rate limit), or 503 (service
-or session capacity temporarily unavailable).
+(JSON content type required), 429 (initialization rate limit), or 503 (service,
+session approval, or session capacity unavailable).
 
 If a tool reports failure, `result.isError` is `true` and the first
 `result.content` item contains a readable message. The internal identifiers

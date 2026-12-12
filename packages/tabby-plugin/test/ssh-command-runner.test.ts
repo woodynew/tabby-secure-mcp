@@ -176,6 +176,23 @@ describe('single SSH command runner', () => {
     expect(harness.unsubscribed.count).toBe(1)
   })
 
+  it.each(['disconnects', 'changes'])('reports that the SSH target is unavailable if the transport %s during the pre-send check', async change => {
+    const clock = new FakeClock()
+    const scheduler = new FakeApprovalScheduler(() => clock.now())
+    const harness = readyTab(() => undefined)
+    const result = await runSingleSshCommand({
+      tab: harness.tab, command: 'hostname', markerNonce: 'ab12',
+      deadlineMonotonicMs: 100, clock, scheduler,
+      beforeSend: async () => {
+        if (change === 'disconnects') harness.tab.session!.open = false
+        else harness.tab.session = { open: true }
+        return undefined
+      },
+    })
+    expect(result).toEqual({ ok: false, reason: 'target_unavailable' })
+    expect(harness.sent).toEqual([])
+  })
+
   it('expires when the session never opens', async () => {
     const clock = new FakeClock()
     const scheduler = new FakeApprovalScheduler(() => clock.now())
