@@ -8,7 +8,7 @@ import { buildSync } from 'esbuild'
 
 import { packWorkspacePackage } from './npm-pack-utils.mjs'
 
-export const EXPECTED_VERSION = '0.1.2'
+export const EXPECTED_VERSION = '0.1.3'
 export const PLUGIN_PACKAGE_NAME = 'tabby-secure-mcp'
 export const TABBY_PLUGIN_KEYWORD = 'tabby-plugin'
 
